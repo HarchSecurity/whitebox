@@ -49,20 +49,10 @@ def iter_chunks(target: str) -> tuple[str, int, str]:
 
 
 def stub_reason(chunk: str) -> list[dict]:
-    """Offline heuristic layer so CI exercises the pipeline end-to-end."""
-    hits = []
-    patterns = [
-        (r"eval\s*\(", "Dynamic eval", "CWE-95"),
-        (r"pickle\.loads\(", "Unsafe deserialization", "CWE-502"),
-        (r"md5\s*\(", "Weak hash", "CWE-327"),
-        (r"shell\s*=\s*True", "Shell execution", "CWE-78"),
-    ]
-    for pattern, title, cwe in patterns:
-        if re.search(pattern, chunk):
-            hits.append({"title": title, "cwe": cwe, "severity": "high",
-                         "explanation": f"heuristic match: {pattern}",
-                         "fix": "see OWASP guidance", "line": 0})
-    return hits
+    """Offline static-analysis layer (rules.py corpus) for CI and fallback."""
+    from .rules import scan_chunk
+
+    return scan_chunk(chunk)
 
 
 def audit_chunk(path: str, start_line: int, chunk: str, model_fn) -> list[Finding]:
