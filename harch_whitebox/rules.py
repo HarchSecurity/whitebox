@@ -72,6 +72,78 @@ RULES: list[tuple[str, str, str, str, str]] = [
 _COMPILED = [(re.compile(p), t, c, s, re.compile(sup) if sup else None)
              for p, t, c, s, sup in RULES]
 
+# Taint-style rules: a user-controlled *source* flows into a dangerous
+# *sink* through the same variable, across lines within a chunk. This is
+# the whitebox-specific data-flow layer single-line regexes cannot express.
+# (source_re with group(1) = variable, sink_re, title, cwe, severity,
+#  sink_line_suppress)
+TAINT_RULES: list[tuple[str, str, str, str, str, str]] = [
+    (r"(\w+)\s*=\s*request\.(?:args|GET|form|cookies|values)(?:\.get)?\s*\(",
+     r"execute\w*\s*\(\s*[^)\n]*\b{var}\b",
+     "User input into SQL query (taint flow)", "CWE-89", "critical",
+     r"%s|\?|params\s*=|parameter"),
+    (r"(\w+)\s*=\s*request\.(?:args|GET|form|json)(?:\.get)?\s*\(",
+     r"open\s*\([^)\n]*\b{var}\b",
+     "User-controlled file path (taint flow)", "CWE-22", "high",
+     r"basename|resolve|allowlist|allowlisted"),
+    (r"(\w+)\s*=\s*request\.(?:args|GET|json|data)(?:\.get)?\s*\(",
+     r"requests\.\w+\s*\(\s*[^)\n]*\b{var}\b",
+     "User-controlled request target (SSRF taint flow)", "CWE-918", "high",
+     r"allowlist|allowlisted|validate"),
+    (r"(\w+)\s*=\s*request\.(?:args|GET|form)(?:\.get)?\s*\(",
+     r"subprocess\.\w+\s*\([^)\n]*\b{var}\b",
+     "User input into subprocess (taint flow)", "CWE-78", "critical",
+     r"shlex\.quote|allowlist"),
+]
+
+
+_ASSIGN_RE = re.compile(r"^(\w+)\s*=\s*(.+)$", re.M)
+_MAX_HOPS = 4  # bound transitive assignment propagation
+
+
+def scan_taint(chunk: str) -> list[dict]:
+    """Find source->sink flows through shared variables within a chunk.
+
+    Taint propagates through assignments: if `uid` is user-controlled and
+    `q = '...' + uid`, then `q` is tainted too and `execute(q)` is a
+    finding (two-hop flow). Suppressions (parameterization, allowlists)
+    are honored anywhere between source and sink, matching how developers
+    actually sanitize.
+    """
+    out = []
+    for src, sink, title, cwe, severity, sup in TAINT_RULES:
+        for m in re.finditer(src, chunk):
+            tainted = {m.group(1)}
+            # propagate taint through assignments (bounded)
+            for _ in range(_MAX_HOPS):
+                grown = False
+                for am in _ASSIGN_RE.finditer(chunk, m.end()):
+                    if am.group(1) in tainted:
+                        continue
+                    if any(re.search(rf"\b{re.escape(t)}\b", am.group(2))
+                           for t in tainted):
+                        tainted.add(am.group(1))
+                        grown = True
+                if not grown:
+                    break
+            region_start = m.end()
+            for var in sorted(tainted):
+                sink_re = re.compile(
+                    sink.format(var=re.escape(var)))
+                s = sink_re.search(chunk, region_start)
+                if not s:
+                    continue
+                region = chunk[m.start():s.end()]
+                if sup and re.search(sup, region):
+                    continue  # sanitized between source and sink
+                sink_line = chunk[:s.start()].count("\n") + 1
+                out.append({"title": title, "cwe": cwe, "severity": severity,
+                            "explanation": f"'{var}' (from request input) "
+                                           f"reaches: {s.group(0)[:80]!r}",
+                            "fix": f"see {cwe} guidance", "line": sink_line})
+                break  # one finding per source match
+    return out
+
 
 def scan_chunk(chunk: str) -> list[dict]:
     """Return findings for a code chunk (offline static layer)."""
@@ -84,4 +156,4 @@ def scan_chunk(chunk: str) -> list[dict]:
                         "explanation": f"static match near: "
                                        f"{m.group(0)[:80]!r}",
                         "fix": f"see {cwe} guidance", "line": line_no})
-    return out
+    return out + scan_taint(chunk)

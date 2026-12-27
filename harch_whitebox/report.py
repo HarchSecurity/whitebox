@@ -10,6 +10,13 @@ OWASP_MAP = {
     "CWE-502": "A08 Software/Data Integrity", "CWE-611": "A05 Misconfiguration",
     "CWE-918": "A10 SSRF", "CWE-287": "A07 Identification/Authentication",
     "CWE-327": "A02 Cryptographic Failures", "CWE-798": "A07 Hardcoded Credentials",
+    "CWE-95": "A03 Injection (eval)", "CWE-470": "A08 Software/Data Integrity",
+    "CWE-347": "A07 Identification/Authentication",
+    "CWE-295": "A02 Cryptographic Failures (TLS)",
+    "CWE-319": "A02 Cryptographic Failures (Cleartext)",
+    "CWE-338": "A02 Cryptographic Failures (RNG)",
+    "CWE-377": "A05 Misconfiguration (Temp files)",
+    "CWE-732": "A01 Broken Access Control (Perms)",
 }
 
 SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")

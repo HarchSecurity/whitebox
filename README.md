@@ -4,10 +4,19 @@
 > **White-box source code audit pipeline and specialist model**, derived from
 > [HARCH-ZERO](https://github.com/HarchSecurity/model-zero).
 
-`harch-whitebox` combines classic SAST signal (Semgrep) with the
-`harch-whitebox-v0.1` model: static findings are deduplicated and enriched by
-the model, and every chunk of source without a static finding still gets an
-LLM pass — the two layers catch complementary bug classes.
+`harch-whitebox` combines classic SAST signal (Semgrep plus a built-in regex
+and taint-flow corpus) with the `harch-whitebox-v0.1` model: static findings
+are deduplicated and enriched by the model, and every chunk of source without
+a static finding still gets an LLM pass — the layers catch complementary bug
+classes.
+
+The offline layer has two engines: a regex rule corpus (18 rules with
+context suppressions) and a **taint-flow engine** that tracks user input
+(`request.args`/`form`/`json`/`cookies`) through assignments to dangerous
+sinks — SQL execution, file paths, subprocess, outbound requests (SSRF) —
+with sanitization honored anywhere between source and sink. Vendored
+directories (`node_modules`, venvs, `.git`, `build`, ...) are skipped
+entirely: their findings are not actionable.
 
 ## Pipeline
 

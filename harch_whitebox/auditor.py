@@ -16,6 +16,10 @@ AUDIT_SYSTEM = (
 
 CHUNK_LINES = 80
 CODE_EXTENSIONS = {".py", ".js", ".ts", ".go", ".java", ".rb", ".php", ".cs"}
+# Never audit vendored/VCS directories: huge, third-party, and their bugs
+# are not the customer's to fix — auditing them only burns model calls.
+EXCLUDED_DIRS = {".git", ".svn", ".hg", "node_modules", "venv", ".venv",
+                 "__pycache__", "vendor", "dist", "build", ".tox", "site-packages"}
 
 
 @dataclass
@@ -31,10 +35,15 @@ class Finding:
 
 
 def iter_chunks(target: str) -> tuple[str, int, str]:
-    """Yield (path, start_line, chunk_text) for code files."""
+    """Yield (path, start_line, chunk_text) for code files.
+
+    Vendored and VCS directories (node_modules, .git, venvs, ...) are
+    skipped entirely: their findings are not actionable for the customer.
+    """
     import os
 
-    for root, _dirs, files in os.walk(target):
+    for root, dirs, files in os.walk(target, topdown=True):
+        dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS]
         for name in files:
             if os.path.splitext(name)[1] not in CODE_EXTENSIONS:
                 continue
