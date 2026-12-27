@@ -1,0 +1,27 @@
+
+[project]
+name = "harch-whitebox"
+version = "0.1.0"
+description = "White-box code audit pipeline and specialist model (Harch Security)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Harch Security", email = "amineharchelkorane5@gmail.com" }]
+dependencies = []
+
+[project.scripts]
+harch-whitebox = "harch_whitebox.cli:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["harch_whitebox*"]

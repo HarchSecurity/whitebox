@@ -1,0 +1,15 @@
+
+# White-box audit configuration
+target: "src/"
+chunk_lines: 80
+extensions: [".py", ".js", ".ts", ".go", ".java", ".rb", ".php", ".cs"]
+semgrep:
+  config: "auto"        # or a pinned ruleset, e.g. p/owasp-top-ten
+model:
+  id: "harch-whitebox-v0.1"
+  temperature: 0.1
+  max_tokens: 2048
+  offline_stub: true    # keep the pipeline testable without the gateway
+report:
+  dedupe_with_static: true
+  map_owasp: true
