@@ -1,0 +1,27 @@
+# Dependabot: weekly, grouped dependency updates.
+# Commits are GitHub-signed (satisfies required-signature protection);
+# PRs run the required CI checks before merge.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      pip-deps:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"
+    labels: [dependencies]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions-deps:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(ci)"
+    labels: [dependencies]
